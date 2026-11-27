@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function admin(){ return request.auth != null && request.auth.token.email.lower() == "your@email.com"; } // غيّر الايميل
+    function ok(){
+      let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return u.active == true && (
+        request.time.toMillis() < u.createdAt.toMillis() + 1296000000 ||
+        (u.paidUntil != null && request.time < u.paidUntil));
+    }
+    function valid(){
+      let d = request.resource.data;
+      return d.keys().hasOnly(['uid','name','onRequest','price','img','createdAt'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 100
+        && d.onRequest is bool
+        && (d.price == null || (d.price is number && d.price >= 0))
+        && d.img is string && d.img.size() < 900000 && d.img[0:11] == "data:image/";
+    }
+    match /users/{id} {
+      allow read: if request.auth != null && (request.auth.uid == id || admin());
+      allow create: if request.auth.uid == id && request.resource.data.active == true
+                    && request.resource.data.keys().hasOnly(['name','phone','email','active','paidUntil','createdAt'])
+                    && request.resource.data.name is string && request.resource.data.name.size() <= 100
+                    && request.resource.data.paidUntil == null
+                    && request.resource.data.createdAt == request.time;
+      allow update, delete: if admin();
+    }
+    match /stores/{id} {
+      allow read: if true;
+      allow create, update: if request.auth.uid == id
+        && request.resource.data.keys().hasOnly(['name','phone'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 100
+        && request.resource.data.phone is string && request.resource.data.phone.size() <= 20;
+    }
+    match /products/{pid} {
+      allow read: if true;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid && ok() && valid();
+      allow delete: if request.auth != null && (resource.data.uid == request.auth.uid || admin());
+    }
+  }
+}

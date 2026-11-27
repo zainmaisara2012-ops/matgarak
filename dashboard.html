@@ -1,0 +1,35 @@
+<!doctype html><html lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>لوحة التحكم</title><link rel="stylesheet" href="style.css"></head><body><div class="wrap">
+<div class="card"><h2 id="nm"></h2><span id="st" class="tag"></span> <small id="dl"></small>
+<p>رابط متجرك: <a id="link" target="_blank"></a></p><button class="sec" id="out">خروج</button></div>
+<div class="card" id="lock" style="display:none"><b class="msg" id="lm"></b></div>
+<div class="card" id="form"><h3>إضافة منتج</h3>
+<input id="pn" placeholder="اسم المنتج"><input id="pp" type="number" step="any" placeholder="السعر">
+<label class="chk"><input type="checkbox" id="oc">السعر عند الطلب</label>
+<input id="pi" type="file" accept="image/*"><button id="add">إضافة</button><div class="msg" id="m"></div></div>
+<div class="card"><h3>منتجاتي</h3><div class="grid" id="list"></div></div></div>
+<script type="module">
+import {auth,db,status,PRICE,CONTACT} from "./firebase-config.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import {doc,getDoc,addDoc,deleteDoc,collection,query,where,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+const $=i=>document.getElementById(i);let uid;
+$("out").onclick=()=>signOut(auth).then(()=>location.href="index.html");
+function shrink(f){return new Promise(r=>{const i=new Image();i.onload=()=>{const s=Math.min(1,600/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;c.getContext("2d").drawImage(i,0,0,c.width,c.height);r(c.toDataURL("image/jpeg",.7))};i.onerror=()=>r(null);i.src=URL.createObjectURL(f)})}
+onAuthStateChanged(auth,async u=>{if(!u)return location.href="index.html";uid=u.uid;
+ const d=(await getDoc(doc(db,"users",uid))).data();const s=status(d);
+ $("nm").textContent=d.name;const L={trial:"تجربة مجانية",paid:"مشترك",off:"متوقف",expired:"انتهت التجربة"};
+ $("st").textContent=L[s.s];$("st").className="tag "+(s.s=="paid"?"paid":s.s=="trial"?"trial":"off");
+ if(s.days)$("dl").textContent=` باقي ${s.days} يوم`;
+ const base=location.href.replace(/[^/]*$/,"");$("link").textContent=$("link").href=base+"store.html?s="+uid;
+ if(s.s=="expired"||s.s=="off"){$("form").style.display="none";$("lock").style.display="";
+  $("lm").textContent=s.s=="off"?"حسابك متوقف. تواصل مع الإدارة.":`انتهت الفترة المجانية. جدّد بـ ${PRICE} شهرياً (${CONTACT})`}
+ onSnapshot(query(collection(db,"products"),where("uid","==",uid)),q=>{$("list").innerHTML="";
+  q.forEach(x=>{const p=x.data(),e=document.createElement("div");e.className="p";
+  e.innerHTML=`<img><b></b><span></span><button class="red">حذف</button>`;
+  e.querySelector("b").textContent=p.name;e.querySelector("img").src=String(p.img).startsWith("data:image/")?p.img:"";e.querySelector("span").textContent=p.onRequest?"السعر عند الطلب":Number(p.price)+" $";e.querySelector("button").onclick=()=>deleteDoc(x.ref);$("list").appendChild(e)})});
+});
+$("add").onclick=async()=>{try{$("m").textContent="";const n=$("pn").value.trim(),f=$("pi").files[0],oc=$("oc").checked;
+ if(!n||!f||(!oc&&!$("pp").value))throw{message:"أكمل البيانات والصورة"};
+ if(!oc&&(+$("pp").value<0))throw{message:"السعر غير صحيح"};const img=await shrink(f);if(!img)throw{message:"الصورة غير مدعومة، جرّب JPG أو PNG"};
+ await addDoc(collection(db,"products"),{uid,name:n.slice(0,100),onRequest:oc,price:oc?null:+$("pp").value,img,createdAt:serverTimestamp()});
+ $("pn").value=$("pp").value=$("pi").value="";$("oc").checked=false;$("m").textContent="تمت الإضافة ✓"}catch(e){$("m").textContent="ما انضاف: "+e.message}};
+</script></body></html>

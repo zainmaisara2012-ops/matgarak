@@ -1,0 +1,15 @@
+<!doctype html><html lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>المتجر</title><link rel="stylesheet" href="style.css"></head><body><div class="wrap"><h1 id="nm"></h1><div class="row" id="btns"></div><br><div class="grid" id="list"></div></div>
+<script type="module">
+import {db} from "./firebase-config.js";
+import {doc,getDoc,getDocs,collection,query,where} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+const s=new URLSearchParams(location.search).get("s");
+let st;try{st=await getDoc(doc(db,"stores",s||"x"))}catch(e){st={exists:()=>false}}
+if(!st.exists())document.getElementById("nm").textContent="المتجر غير موجود";else{
+document.getElementById("nm").textContent=st.data().name;document.title=st.data().name;
+const ph=String(st.data().phone||"").replace(/\D/g,"");if(ph)document.getElementById("btns").innerHTML=`<a href="https://wa.me/${ph}" target="_blank" style="background:#25d366;color:#fff;padding:12px;border-radius:10px;text-align:center;text-decoration:none">واتساب</a><a href="tel:+${ph}" style="background:#111;color:#fff;padding:12px;border-radius:10px;text-align:center;text-decoration:none">تواصل</a>`;
+const q=await getDocs(query(collection(db,"products"),where("uid","==",s)));
+q.docs.map(d=>d.data()).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).forEach(p=>{
+ const e=document.createElement("div");e.className="card p";
+ e.innerHTML=`<img><b></b><span></span>`;
+ e.querySelector("b").textContent=p.name;e.querySelector("img").src=String(p.img).startsWith("data:image/")?p.img:"";e.querySelector("span").textContent=p.onRequest?"السعر عند الطلب":Number(p.price)+" $";document.getElementById("list").appendChild(e)})}
+</script></body></html>

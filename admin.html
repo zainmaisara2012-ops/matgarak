@@ -1,0 +1,19 @@
+<!doctype html><html lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الأدمن</title><link rel="stylesheet" href="style.css"></head><body><div class="wrap"><h2>المشتركين</h2><button class="sec" id="out">خروج</button><div id="list"></div></div>
+<script type="module">
+import {auth,db,status,isAdmin} from "./firebase-config.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import {collection,onSnapshot,updateDoc,Timestamp} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+document.getElementById("out").onclick=()=>signOut(auth).then(()=>location.href="index.html");
+onAuthStateChanged(auth,u=>{if(!u||!isAdmin(u.email))return location.href="index.html";
+ onSnapshot(collection(db,"users"),q=>{const l=document.getElementById("list");l.innerHTML="";
+  q.docs.sort((a,b)=>(b.data().createdAt?.seconds||0)-(a.data().createdAt?.seconds||0)).forEach(x=>{
+   const d=x.data(),s=status(d),e=document.createElement("div");e.className="card";
+   const T={trial:"تجربة",paid:"مدفوع",off:"متوقف",expired:"منتهي"};
+   e.innerHTML=`<b></b> <span class="tag ${s.s=="paid"?"paid":s.s=="trial"?"trial":"off"}">${T[s.s]}${s.days?" - "+s.days+" يوم":""}</span><div><small></small></div><div class="row"><button class="tg"></button><button class="sec rn">تجديد شهر</button></div>`;
+   e.querySelector("b").textContent=d.name;e.querySelector("small").textContent=d.email+" | "+(d.phone||"");
+   const tg=e.querySelector(".tg");tg.textContent=d.active?"إيقاف":"تشغيل";if(d.active)tg.className="tg red";
+   tg.onclick=()=>updateDoc(x.ref,{active:!d.active});
+   e.querySelector(".rn").onclick=()=>{const p=d.paidUntil?.toDate?d.paidUntil.toDate().getTime():0;
+    updateDoc(x.ref,{paidUntil:Timestamp.fromMillis(Math.max(Date.now(),p)+30*864e5),active:true})};
+   l.appendChild(e)})})});
+</script></body></html>
